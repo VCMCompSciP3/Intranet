@@ -2,8 +2,6 @@ name: Train and trade (paper)
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "25 17 * * 1-5"   # 12:25 ET in winter; use "25 16 * * 1-5" during daylight saving
 
 concurrency:
   group: trading
@@ -12,9 +10,15 @@ concurrency:
 jobs:
   trade:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
+      - name: Log start time
+        run: |
+          echo "Trigger: ${{ github.event_name }}"
+          date -u
+          TZ=America/New_York date
 
       - uses: actions/setup-python@v5
         with:
@@ -24,12 +28,13 @@ jobs:
       - run: pip install -r requirements.txt
 
       - name: Train model
-        run: python train_model.py | tee training_log.txt
+        shell: bash
+        run: python3 train_model.py | tee training_log.txt
 
       - name: Trade
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-          DRY_RUN: "0"            # change to "0" to place paper orders
-          MAX_RUN_MINUTES: "60"
-        run: python trade.py
+          DRY_RUN: "0"            # "0" = place paper orders, "1" = print only
+          MAX_RUN_MINUTES: "45"
+        run: python3 trade.py
